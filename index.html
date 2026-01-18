@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neon Interval Beeper</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'JetBrains Mono', monospace;
+            background-color: #0f172a;
+            color: #e2e8f0;
+            overflow: hidden;
+        }
+
+        /* Neon Glow Effects */
+        .neon-text {
+            text-shadow: 0 0 10px rgba(168, 85, 247, 0.5),
+                         0 0 20px rgba(168, 85, 247, 0.3);
+        }
+
+        .neon-border {
+            box-shadow: 0 0 15px rgba(168, 85, 247, 0.2),
+                        inset 0 0 15px rgba(168, 85, 247, 0.1);
+        }
+
+        .btn-press:active {
+            transform: scale(0.95);
+        }
+
+        /* Pulse Animation for the beep */
+        @keyframes beep-pulse {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(236, 72, 153, 0.7); }
+            70% { transform: scale(1.05); box-shadow: 0 0 0 20px rgba(236, 72, 153, 0); }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(236, 72, 153, 0); }
+        }
+
+        .animate-beep {
+            /* Increased duration to 0.5s to match sound */
+            animation: beep-pulse 0.5s cubic-bezier(0.4, 0, 0.6, 1);
+        }
+
+        /* Range Slider Styling */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            background: #e879f9;
+            cursor: pointer;
+            margin-top: -8px;
+            box-shadow: 0 0 10px rgba(232, 121, 249, 0.5);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #334155;
+            border-radius: 2px;
+        }
+    </style>
+</head>
+<body class="h-screen w-full flex flex-col items-center justify-center bg-slate-900 relative">
+
+    <!-- Back to Menu Button -->
+    <a href="https://sprinttools.netlify.app" class="absolute top-6 left-6 z-50 text-slate-500 hover:text-purple-400 transition-colors flex items-center gap-2 group no-underline">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 transform group-hover:-translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+        </svg>
+        <span class="text-xs font-bold tracking-widest uppercase">Back to Menu</span>
+    </a>
+
+    <!-- Background Gradients -->
+    <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-purple-500 to-transparent opacity-50"></div>
+    <div class="absolute bottom-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-pink-500 to-transparent opacity-50"></div>
+
+    <!-- Main Container -->
+    <div class="z-10 w-full max-w-md p-6 flex flex-col items-center gap-8">
+        
+        <!-- Header -->
+        <div class="text-slate-500 text-sm tracking-[0.2em] uppercase font-bold">INTERVAL_BEEPER</div>
+
+        <!-- Visualizer Circle -->
+        <div class="relative group">
+            <div id="visualizer" class="w-64 h-64 rounded-full border-4 border-slate-700 bg-slate-800/50 flex items-center justify-center relative backdrop-blur-sm transition-all duration-100">
+                <!-- Progress Ring SVG -->
+                <svg class="absolute top-0 left-0 w-full h-full -rotate-90 transform" viewBox="0 0 100 100">
+                    <circle cx="50" cy="50" r="46" fill="transparent" stroke="#1e293b" stroke-width="4" />
+                    <circle id="progress-ring" cx="50" cy="50" r="46" fill="transparent" stroke="#c084fc" stroke-width="4" stroke-dasharray="289.02" stroke-dashoffset="0" stroke-linecap="round" class="transition-all duration-100 ease-linear" />
+                </svg>
+
+                <!-- Countdown Text -->
+                <div class="flex flex-col items-center z-10">
+                    <span class="text-slate-400 text-xs uppercase tracking-widest mb-1">Next Beep</span>
+                    <div id="countdown-display" class="text-6xl font-bold text-white tabular-nums neon-text">7.0</div>
+                    <span class="text-slate-500 text-xs mt-2">SECONDS</span>
+                </div>
+            </div>
+            
+            <!-- Glow behind circle -->
+            <div id="glow-bg" class="absolute inset-0 bg-purple-500/20 rounded-full blur-2xl -z-10 transition-opacity duration-300 opacity-0"></div>
+        </div>
+
+        <!-- Controls -->
+        <div class="w-full space-y-6 bg-slate-800/40 p-6 rounded-2xl border border-slate-700/50 backdrop-blur-md">
+            
+            <!-- Interval Setter -->
+            <div class="space-y-3">
+                <div class="flex justify-between items-center text-sm">
+                    <label class="text-slate-300 font-bold tracking-wide">INTERVAL LENGTH</label>
+                    <span id="interval-value" class="text-purple-400 font-mono font-bold">7s</span>
+                </div>
+                <!-- Changed step from 1 to 0.5 -->
+                <input type="range" id="interval-slider" min="0.5" max="60" value="7" step="0.5" class="w-full">
+                <div class="flex justify-between text-xs text-slate-500 font-mono">
+                    <span>0.5s</span>
+                    <span>30s</span>
+                    <span>60s</span>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="grid grid-cols-4 gap-3">
+                <!-- Play/Stop Button -->
+                <button id="btn-toggle" class="col-span-3 btn-press h-14 rounded-xl bg-purple-600 text-white font-bold tracking-wider hover:bg-purple-500 hover:shadow-[0_0_20px_rgba(168,85,247,0.4)] transition-all flex items-center justify-center gap-2 uppercase">
+                    Start Beeper
+                </button>
+                
+                <!-- Test Sound Button -->
+                <button id="btn-test" class="col-span-1 btn-press h-14 rounded-xl bg-slate-700 text-slate-300 font-bold hover:bg-slate-600 hover:text-white transition-all flex items-center justify-center border border-slate-600" title="Test Sound">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- Audio Context Setup ---
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new AudioContext();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playBeep() {
+            if (!audioCtx) initAudio();
+            
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+
+            oscillator.type = 'square';
+            oscillator.frequency.setValueAtTime(1000, audioCtx.currentTime);
+
+            // UPDATED: Louder volume (0.3) and Longer duration (0.5s)
+            const duration = 0.5; 
+            const volume = 0.3; // Increased gain
+
+            gainNode.gain.setValueAtTime(0, audioCtx.currentTime);
+            // Slightly longer attack/release for smoother but still punchy sound
+            gainNode.gain.linearRampToValueAtTime(volume, audioCtx.currentTime + 0.05); 
+            gainNode.gain.setValueAtTime(volume, audioCtx.currentTime + duration - 0.05);
+            gainNode.gain.linearRampToValueAtTime(0, audioCtx.currentTime + duration);
+
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            oscillator.start();
+            oscillator.stop(audioCtx.currentTime + duration);
+        }
+
+        // --- Logic & State ---
+        let isRunning = false;
+        let intervalSeconds = 7;
+        let nextBeepTime = 0;
+        let animationFrameId;
+
+        // DOM Elements
+        const visualizer = document.getElementById('visualizer');
+        const glowBg = document.getElementById('glow-bg');
+        const progressRing = document.getElementById('progress-ring');
+        const countdownDisplay = document.getElementById('countdown-display');
+        const intervalSlider = document.getElementById('interval-slider');
+        const intervalValue = document.getElementById('interval-value');
+        const btnToggle = document.getElementById('btn-toggle');
+        const btnTest = document.getElementById('btn-test');
+
+        // Ring Circumference for SVG dashoffset calculation
+        const circumference = 2 * Math.PI * 46; // r=46
+        progressRing.style.strokeDasharray = `${circumference} ${circumference}`;
+        progressRing.style.strokeDashoffset = circumference; // Start empty
+
+        function updateSliderUI() {
+            // Changed to parseFloat to support 0.5 increments
+            intervalSeconds = parseFloat(intervalSlider.value);
+            intervalValue.textContent = `${intervalSeconds}s`;
+            if (!isRunning) {
+                countdownDisplay.textContent = intervalSeconds.toFixed(1);
+            }
+        }
+
+        function triggerBeepEffect() {
+            playBeep();
+            
+            // Visual Flash
+            visualizer.classList.add('animate-beep', 'border-pink-500');
+            glowBg.classList.replace('opacity-0', 'opacity-100');
+            countdownDisplay.classList.add('text-pink-400');
+            
+            // Timeout matched to new duration (500ms)
+            setTimeout(() => {
+                visualizer.classList.remove('animate-beep', 'border-pink-500');
+                glowBg.classList.replace('opacity-100', 'opacity-0');
+                countdownDisplay.classList.remove('text-pink-400');
+            }, 500);
+        }
+
+        function loop() {
+            if (!isRunning) return;
+
+            const now = Date.now();
+            const remaining = nextBeepTime - now;
+
+            if (remaining <= 0) {
+                triggerBeepEffect();
+                nextBeepTime = now + (intervalSeconds * 1000);
+                // Immediately update display for new cycle
+                updateProgress(intervalSeconds * 1000); 
+            } else {
+                updateProgress(remaining);
+            }
+
+            animationFrameId = requestAnimationFrame(loop);
+        }
+
+        function updateProgress(remainingMs) {
+            // Update Text
+            const seconds = Math.max(0, remainingMs / 1000);
+            countdownDisplay.textContent = seconds.toFixed(1);
+
+            // Update Ring
+            const totalMs = intervalSeconds * 1000;
+            const progress = 1 - (remainingMs / totalMs);
+            const offset = circumference - (progress * circumference);
+            progressRing.style.strokeDashoffset = offset;
+        }
+
+        function startBeeper() {
+            initAudio();
+            isRunning = true;
+            nextBeepTime = Date.now() + (intervalSeconds * 1000);
+            
+            btnToggle.textContent = "STOP BEEPER";
+            btnToggle.classList.replace('bg-purple-600', 'bg-slate-700');
+            btnToggle.classList.replace('hover:bg-purple-500', 'hover:bg-slate-600');
+            btnToggle.classList.add('text-pink-500'); // distinct active text color
+            
+            loop();
+        }
+
+        function stopBeeper() {
+            isRunning = false;
+            cancelAnimationFrame(animationFrameId);
+            
+            btnToggle.textContent = "START BEEPER";
+            btnToggle.classList.replace('bg-slate-700', 'bg-purple-600');
+            btnToggle.classList.replace('hover:bg-slate-600', 'hover:bg-purple-500');
+            btnToggle.classList.remove('text-pink-500');
+
+            // Reset UI
+            countdownDisplay.textContent = intervalSeconds.toFixed(1);
+            progressRing.style.strokeDashoffset = circumference;
+        }
+
+        // --- Event Listeners ---
+
+        btnToggle.addEventListener('click', () => {
+            if (isRunning) stopBeeper();
+            else startBeeper();
+        });
+
+        btnTest.addEventListener('click', () => {
+            triggerBeepEffect();
+        });
+
+        intervalSlider.addEventListener('input', () => {
+            updateSliderUI();
+            // If running, we update the NEXT target time, but don't reset current cycle to avoid jarring jumps
+            // However, for a simple beeper, resetting the cycle on change often feels more responsive:
+            if (isRunning) {
+               nextBeepTime = Date.now() + (intervalSeconds * 1000);
+            } else {
+               // Reset ring if stopped
+               progressRing.style.strokeDashoffset = circumference;
+            }
+        });
+
+        // Initialize
+        updateSliderUI();
+
+    </script>
+</body>
+</html>
