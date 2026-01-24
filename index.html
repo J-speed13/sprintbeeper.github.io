@@ -63,6 +63,27 @@
             background: #334155;
             border-radius: 2px;
         }
+
+        /* Bright Purple Input Box */
+        .purple-input {
+            background-color: rgba(88, 28, 135, 0.5); /* dark purple bg */
+            border: 2px solid #d946ef; /* fuchsia-500 */
+            color: #f0abfc; /* fuchsia-300 */
+            box-shadow: 0 0 15px rgba(217, 70, 239, 0.3);
+            outline: none;
+            transition: all 0.2s ease;
+        }
+        .purple-input:focus {
+            box-shadow: 0 0 20px rgba(217, 70, 239, 0.6);
+            background-color: rgba(88, 28, 135, 0.8);
+            border-color: #f0abfc;
+        }
+        /* Remove arrows from number input */
+        input::-webkit-outer-spin-button,
+        input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
     </style>
 </head>
 <body class="h-screen w-full flex flex-col items-center justify-center bg-slate-900 relative">
@@ -97,7 +118,7 @@
                 <!-- Countdown Text -->
                 <div class="flex flex-col items-center z-10">
                     <span class="text-slate-400 text-xs uppercase tracking-widest mb-1">Next Beep</span>
-                    <div id="countdown-display" class="text-6xl font-bold text-white tabular-nums neon-text">7.0</div>
+                    <div id="countdown-display" class="text-6xl font-bold text-white tabular-nums neon-text">7.00</div>
                     <span class="text-slate-500 text-xs mt-2">SECONDS</span>
                 </div>
             </div>
@@ -110,15 +131,17 @@
         <div class="w-full space-y-6 bg-slate-800/40 p-6 rounded-2xl border border-slate-700/50 backdrop-blur-md">
             
             <!-- Interval Setter -->
-            <div class="space-y-3">
-                <div class="flex justify-between items-center text-sm">
-                    <label class="text-slate-300 font-bold tracking-wide">INTERVAL LENGTH</label>
-                    <span id="interval-value" class="text-purple-400 font-mono font-bold">7s</span>
+            <div class="space-y-4">
+                <div class="flex justify-between items-center">
+                    <label class="text-slate-300 text-sm font-bold tracking-wide">INTERVAL (SEC)</label>
+                    <!-- Bright Purple Input Box -->
+                    <input type="number" id="manual-input" value="7.00" step="0.01" min="0.1" max="60" class="purple-input font-mono text-lg font-bold text-center w-24 h-10 rounded-lg">
                 </div>
-                <!-- Changed step from 1 to 0.5 -->
-                <input type="range" id="interval-slider" min="0.5" max="60" value="7" step="0.5" class="w-full">
+                
+                <input type="range" id="interval-slider" min="0.1" max="60" value="7" step="0.01" class="w-full">
+                
                 <div class="flex justify-between text-xs text-slate-500 font-mono">
-                    <span>0.5s</span>
+                    <span>0.10s</span>
                     <span>30s</span>
                     <span>60s</span>
                 </div>
@@ -194,7 +217,7 @@
         const progressRing = document.getElementById('progress-ring');
         const countdownDisplay = document.getElementById('countdown-display');
         const intervalSlider = document.getElementById('interval-slider');
-        const intervalValue = document.getElementById('interval-value');
+        const manualInput = document.getElementById('manual-input');
         const btnToggle = document.getElementById('btn-toggle');
         const btnTest = document.getElementById('btn-test');
 
@@ -203,12 +226,30 @@
         progressRing.style.strokeDasharray = `${circumference} ${circumference}`;
         progressRing.style.strokeDashoffset = circumference; // Start empty
 
-        function updateSliderUI() {
-            // Changed to parseFloat to support 0.5 increments
-            intervalSeconds = parseFloat(intervalSlider.value);
-            intervalValue.textContent = `${intervalSeconds}s`;
+        function updateSync(val, source) {
+            let num = parseFloat(val);
+            if (isNaN(num)) num = 0.1;
+            
+            // Clamp
+            if (num < 0.1) num = 0.1;
+            if (num > 60) num = 60;
+
+            intervalSeconds = num;
+
+            // Sync other inputs
+            if (source !== 'slider') intervalSlider.value = num;
+            if (source !== 'input') manualInput.value = num.toFixed(2);
+
+            // Update display if not running
             if (!isRunning) {
-                countdownDisplay.textContent = intervalSeconds.toFixed(1);
+                countdownDisplay.textContent = num.toFixed(2);
+                progressRing.style.strokeDashoffset = circumference;
+            } else {
+                // If running, adjust next target slightly to keep rhythm or just let it finish current loop?
+                // Standard beeper behavior: next beep updates on next cycle usually, but let's just update the var.
+                // The loop uses 'intervalSeconds' for the NEXT addition, so it will apply after current beep.
+                // To apply immediately would require resetting nextBeepTime which might cause a double beep.
+                // We'll leave nextBeepTime alone, but subsequent loops will use new interval.
             }
         }
 
@@ -247,9 +288,9 @@
         }
 
         function updateProgress(remainingMs) {
-            // Update Text
+            // Update Text (2 decimal places)
             const seconds = Math.max(0, remainingMs / 1000);
-            countdownDisplay.textContent = seconds.toFixed(1);
+            countdownDisplay.textContent = seconds.toFixed(2);
 
             // Update Ring
             const totalMs = intervalSeconds * 1000;
@@ -281,7 +322,7 @@
             btnToggle.classList.remove('text-pink-500');
 
             // Reset UI
-            countdownDisplay.textContent = intervalSeconds.toFixed(1);
+            countdownDisplay.textContent = intervalSeconds.toFixed(2);
             progressRing.style.strokeDashoffset = circumference;
         }
 
@@ -296,20 +337,16 @@
             triggerBeepEffect();
         });
 
-        intervalSlider.addEventListener('input', () => {
-            updateSliderUI();
-            // If running, we update the NEXT target time, but don't reset current cycle to avoid jarring jumps
-            // However, for a simple beeper, resetting the cycle on change often feels more responsive:
-            if (isRunning) {
-               nextBeepTime = Date.now() + (intervalSeconds * 1000);
-            } else {
-               // Reset ring if stopped
-               progressRing.style.strokeDashoffset = circumference;
-            }
+        intervalSlider.addEventListener('input', (e) => {
+            updateSync(e.target.value, 'slider');
+        });
+
+        manualInput.addEventListener('change', (e) => {
+            updateSync(e.target.value, 'input');
         });
 
         // Initialize
-        updateSliderUI();
+        updateSync(7, 'init');
 
     </script>
 </body>
